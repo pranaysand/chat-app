@@ -19,59 +19,89 @@ function App() {
     const wsProtocol = window.location.protocol === 'https:' ? 'wss' : 'ws';
     const ws = new WebSocket(`${wsProtocol}://${backendHost}:8000/ws/${userId}`);
 
-    // ✅ Store WebSocket reference
     socketRef.current = ws;
 
-    ws.onopen = () => {
-      console.log('[WebSocket] Connected to server');
-    };
-
+    ws.onopen = () => console.log('[WebSocket] Connected');
     ws.onmessage = (event) => {
-      console.log('[WebSocket] Message received:', event.data);
       const data = JSON.parse(event.data);
-
       if (data.type === "users") {
         setUsers(data.users.filter(u => u.id !== userId));
       } else {
         setMessages(prev => [...prev, data]);
       }
     };
+    ws.onclose = () => console.log('[WebSocket] Closed');
+    ws.onerror = (e) => console.error('[WebSocket] Error:', e);
 
-    ws.onclose = () => {
-      console.log('[WebSocket] Disconnected');
-    };
-
-    ws.onerror = (e) => {
-      console.error('[WebSocket] Error:', e);
-    };
-
-    return () => {
-      ws.close();
-    };
+    return () => ws.close();
   }, []);
 
   const sendMessage = (message) => {
-    console.log("[sendMessage] Attempting to send:", message);
-    console.log("[sendMessage] chatUser:", chatUser);
-    console.log("[sendMessage] socketRef.current:", socketRef.current);
-
-    if (
-      chatUser &&
-      socketRef.current &&
-      socketRef.current.readyState === WebSocket.OPEN
-    ) {
+    if (chatUser && socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
       socketRef.current.send(JSON.stringify({ to: chatUser.id, message }));
       setMessages(prev => [...prev, { from: userId, message }]);
-    } else {
-      console.warn("[sendMessage] Cannot send message. Conditions not met.");
     }
   };
 
   return (
-    <div>
-      <h2>Your ID: {userId.slice(0, 5)}</h2>
-      <OnlineUsersList users={users} onSelect={setChatUser} />
-      {chatUser && <ChatBox user={chatUser} messages={messages} onSend={sendMessage} />}
+    <div style={{
+      display: 'flex',
+      flexDirection: 'column',
+      height: '100vh',
+      backgroundColor: '#e6f0ff',
+      fontFamily: 'Arial, sans-serif'
+    }}>
+      <header style={{
+        backgroundColor: '#005cbf',
+        color: 'white',
+        padding: '1rem',
+        textAlign: 'center'
+      }}>
+        <h1>Real-Time Chat App</h1>
+        <p>Your ID: {userId.slice(0, 5)}</p>
+      </header>
+
+      <main style={{
+        display: 'flex',
+        flex: 1,
+        padding: '1rem',
+        gap: '1rem',
+        overflow: 'hidden'
+      }}>
+        <div style={{
+          flex: '0 0 200px',
+          backgroundColor: '#cce0ff',
+          borderRadius: '5px',
+          padding: '1rem',
+          overflowY: 'auto',
+          height: '100%'
+        }}>
+          <OnlineUsersList users={users} onSelect={setChatUser} />
+        </div>
+
+        <div style={{ flex: 1 }}>
+          {chatUser ? (
+            <ChatBox user={chatUser} messages={messages} onSend={sendMessage} />
+          ) : (
+            <div style={{
+              padding: '2rem',
+              textAlign: 'center',
+              color: '#666'
+            }}>
+              <p>Select a user to start chatting</p>
+            </div>
+          )}
+        </div>
+      </main>
+
+      <footer style={{
+        backgroundColor: '#005cbf',
+        color: 'white',
+        textAlign: 'center',
+        padding: '0.5rem'
+      }}>
+        <p>© 2025 Real-Time Chat. Built with FastAPI & React.</p>
+      </footer>
     </div>
   );
 }
